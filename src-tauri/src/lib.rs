@@ -400,6 +400,7 @@ pub fn run() {
             // same every single launch, regardless of how the app was
             // started.
             use tauri::Manager;
+            let started = std::time::Instant::now();
             let app_data_dir = app
                 .path()
                 .app_data_dir()
@@ -442,6 +443,7 @@ pub fn run() {
             // database" panic string that throws away exactly the
             // detail a user would need to fix it.
             let conn = db::open(&db_path).map_err(|e| e.to_string())?;
+            startup_mark(&app_data_dir, started, "database opened and migrated");
 
             // Crash reporting is off by default (no DSN configured) — see
             // crash_report.rs. Flip `None` to `Some("your-sentry-dsn")` once
@@ -480,9 +482,23 @@ pub fn run() {
             // device. (`start_server_platform` takes `&'static str`,
             // which this literal satisfies.)
             crate::android_service::start_server_platform(conn, "127.0.0.1:8080", &app_data_dir);
+            startup_mark(&app_data_dir, started, "local server started");
 
             Ok(())
         })
         .run(tauri::generate_context!())
         .expect("error while running the Tauri application");
+}
+
+/// One line in `startup.log` (app data folder): milliseconds since start-up began and the step just finished, so a
+/// slow launch on any PC shows which step was slow. Never fails the app; the file is emptied when it gets large.
+fn startup_mark(dir: &std::path::Path, started: std::time::Instant, label: &str) {
+    use std::io::Write;
+    let file = dir.join("startup.log");
+    if std::fs::metadata(&file).map(|m| m.len() > 20_000).unwrap_or(false) {
+        let _ = std::fs::write(&file, "");
+    }
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&file) {
+        let _ = writeln!(f, "+{}ms {}", started.elapsed().as_millis(), label);
+    }
 }
