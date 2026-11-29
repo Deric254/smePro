@@ -876,7 +876,7 @@ fn customer_area(ctx: &Ctx, d: &Data) -> AreaReport {
     if d.prev_ok && n_prev >= 5 {
         let retained = d.cust_prev.keys().filter(|k| d.cust_cur.contains_key(*k)).count() as i64;
         let rate = retained as f64 / n_prev as f64 * 100.0;
-        if rate < 50.0 || rate >= 75.0 {
+        if !(50.0..75.0).contains(&rate) {
             let mut i = new_insight(ctx, "customers", "retention", if rate < 50.0 { "Fewer customers are coming back" } else { "Most customers are coming back" }, if rate < 50.0 { "watch" } else { "good" });
             i.what_happened = format!("{} of the {} customers from the previous period bought again this period ({:.0}%).", retained, n_prev, rate);
             i.evidence = vec![ev("Bought in both periods", retained.to_string()), ev("Bought only last period", (n_prev - retained).to_string()), ev("New this period", new_cur.to_string())];
@@ -1239,7 +1239,11 @@ fn performance_area(ctx: &Ctx, d: &Data, acc: Option<&str>, refunds: Option<&str
     ];
 
     if m.len() >= 3 {
-        let sev = if worse > better { if worse >= 3 && better == 0 { "problem" } else { "watch" } } else if better > worse { "good" } else { "info" };
+        let sev = match worse.cmp(&better) {
+            std::cmp::Ordering::Greater => if worse >= 3 && better == 0 { "problem" } else { "watch" },
+            std::cmp::Ordering::Less => "good",
+            std::cmp::Ordering::Equal => "info",
+        };
         let mut i = new_insight(ctx, "performance", "performance_scorecard", match sev { "good" => "Business performance improved", "info" => "Business performance is mixed", _ => "Business performance weakened" }, sev);
         i.what_happened = format!("Of {} measures compared with the previous period, {} improved, {} worsened and {} stayed about level.", m.len(), better, worse, flat);
         i.evidence = lines;
