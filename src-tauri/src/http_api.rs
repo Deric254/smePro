@@ -105,6 +105,17 @@ pub fn serve(conn: Connection, addr: &str) -> Result<(), String> {
                 return;
             }
 
+            // The public capability card of the DericBI ecosystem: fixed text, no business data (see
+            // ecosystem_card.rs). Answered before the licence gate, after the host and origin checks above.
+            if method == Method::Get {
+                let card_path = url.split('?').next().unwrap_or("");
+                if crate::ecosystem_card::is_card_path(card_path) {
+                    let card: Value = serde_json::from_str(&crate::ecosystem_card::card_json()).unwrap_or_else(|_| json!({}));
+                    respond(request, ApiResponse::Json(200, card));
+                    return;
+                }
+            }
+
             // Licence gate (every platform incl. Android; see licensing.rs). The local API is
             // the real gate: an unlicensed copy gets nothing from it, whatever
             // the window shows. Only the three /licence/* routes the

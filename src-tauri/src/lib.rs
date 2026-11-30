@@ -16,6 +16,7 @@ pub mod currency;
 pub mod customers;
 pub mod db;
 pub mod durable;
+pub mod ecosystem_card;
 pub mod db_migrations;
 pub mod debt_settlement;
 pub mod excel_import;
